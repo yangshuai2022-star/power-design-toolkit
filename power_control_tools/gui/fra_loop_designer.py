@@ -15,7 +15,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -74,6 +74,7 @@ _PLANT_SOURCE_IDENTIFIED = "identified"
 
 class FRALoopDesignerWindow(QMainWindow):
     workspace_switch_requested = Signal(str)
+    linked_plant_return_requested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -82,6 +83,7 @@ class FRALoopDesignerWindow(QMainWindow):
         self._result_generation = 0
 
         self.measurement: FRAMeasurement | None = None
+        self._linked_plant_measurement: FRAMeasurement | None = None
         self.current_old_controller: DigitalTransferFunction | None = None
         self.current_new_controller: DigitalTransferFunction | None = None
         self.current_metrics = None
@@ -148,6 +150,10 @@ class FRALoopDesignerWindow(QMainWindow):
         action = QAction("实测迭代调参 Map", self)
         action.triggered.connect(self.open_tuning_map)
         tb.addAction(action)
+        self._linked_plant_action = QAction("回传 LLC 并验证", self)
+        self._linked_plant_action.triggered.connect(lambda: self.linked_plant_return_requested.emit())
+        self._linked_plant_action.setVisible(False)
+        tb.addAction(self._linked_plant_action)
         add_toolbar_contacts(tb)
         install_help(self, "fra")
         install_language_selector(self)
@@ -192,6 +198,8 @@ class FRALoopDesignerWindow(QMainWindow):
         self.export_button.setEnabled(False)
         if hasattr(self, "export_action"):
             self.export_action.setEnabled(False)
+        if hasattr(self, "_linked_plant_action"):
+            self._linked_plant_action.setEnabled(False)
         if hasattr(self, "output_text"):
             self.output_text.clear()
             self.summary.setPlainText("输入已改变，请等待重新计算。")
@@ -840,6 +848,7 @@ class FRALoopDesignerWindow(QMainWindow):
             return
         try:
             measurement = load_fra_file(path, fmt)
+            self.clear_linked_plant()
             self.measurement = measurement
             self.phase_offset.setValue(measurement.default_phase_offset_deg)
             self.file_label.setText(
@@ -849,6 +858,52 @@ class FRALoopDesignerWindow(QMainWindow):
             self.recalculate()
         except Exception as exc:
             show_operation_issue(self, t("FRA 导入失败"), str(exc), critical=True)
+
+    def set_linked_plant(
+        self,
+        measurement: FRAMeasurement,
+        controller: DigitalTransferFunction,
+        *,
+        pi_parameters: tuple[float, float] | None = None,
+    ) -> None:
+        """Load the sampled plant and the exact controller from its simulation owner."""
+        self._restore_session(FRALoopSession(
+            controller, None, measurement, FRAMeasurementKind.PLANT,
+            measurement.default_phase_offset_deg, _PLANT_SOURCE_MEASURED,
+            step_enabled=self.step_enable.isChecked(),
+            step_max_order=self.step_max_order.value(),
+            step_samples=self.step_samples.value(),
+            export_prefix=self.export_prefix.text(),
+        ))
+        if pi_parameters is not None:
+            kp, ti_s = pi_parameters
+            with (QSignalBlocker(self.new_kp), QSignalBlocker(self.new_ti),
+                  QSignalBlocker(self.new_method), QSignalBlocker(self.new_general_num),
+                  QSignalBlocker(self.new_general_den)):
+                self.new_kp.setValue(kp)
+                self.new_ti.setValue(ti_s)
+                self.new_method.setCurrentIndex(self.new_method.findData(DiscretizationMethod.TUSTIN))
+                self.new_general_num.setText(f"{kp!r}, {kp / ti_s!r}")
+                self.new_general_den.setText("1, 0")
+        self._linked_plant_measurement = measurement
+        self._linked_plant_action.setVisible(True)
+        self._linked_plant_action.setEnabled(self.linked_plant_controller(measurement) is not None)
+
+    def has_linked_plant(self, measurement: FRAMeasurement) -> bool:
+        return (self._linked_plant_measurement is measurement and self.measurement is measurement
+                and self.measurement_kind.currentData() == FRAMeasurementKind.PLANT
+                and self.plant_source.currentData() == _PLANT_SOURCE_MEASURED
+                and self.phase_offset.value() == measurement.default_phase_offset_deg)
+
+    def linked_plant_controller(self, measurement: FRAMeasurement) -> DigitalTransferFunction | None:
+        controller = self.current_new_controller
+        if self.has_linked_plant(measurement) and controller is not None and controller.implementable:
+            return controller
+        return None
+
+    def clear_linked_plant(self) -> None:
+        self._linked_plant_measurement = None
+        self._linked_plant_action.setVisible(False)
 
     def copy_existing_pi(self) -> None:
         if not self._is_complete_loop() or self.old_mode.currentData() != "pi":
@@ -943,6 +998,8 @@ class FRALoopDesignerWindow(QMainWindow):
             self.current_plant_valid_mask = plant_valid
             self.export_button.setEnabled(new_controller.implementable)
             self.export_action.setEnabled(new_controller.implementable)
+            if self._linked_plant_measurement is not None:
+                self._linked_plant_action.setEnabled(self.linked_plant_controller(self._linked_plant_measurement) is not None)
             step_lines = self._render_step(f, plant, usable)
             self._render(measured_f, measured, plant, cnew, loop, plant_valid, usable, valid_limit, step_lines)
         except Exception as exc:
@@ -1177,6 +1234,7 @@ class FRALoopDesignerWindow(QMainWindow):
     def _restore_session(self, session: FRALoopSession) -> None:
         # Restoring exact b/a never reconstructs a PI or repeats S-to-Z.
         session.to_document()
+        self.clear_linked_plant()
         self.timer.stop()
         self._invalidate_result()
         widgets = (self.source_format, self.old_structure, self.measurement_kind, self.phase_offset, self.plant_source, self.new_mode,

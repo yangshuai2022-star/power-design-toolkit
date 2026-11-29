@@ -132,6 +132,11 @@ class DigitalTransferRuntime:
         self._x.fill(0.0)
         self._y.fill(0.0)
 
+    def track_limited_output(self, output: float) -> None:
+        """Feed an external selector's applied value into the recurrence."""
+        if self._y.size and self.limits.clamp_state_to_output:
+            self._y[0] = min(max(output, self.limits.minimum), self.limits.maximum)
+
     def step(self, value: float) -> ControllerStep:
         if len(self._x) > 1:
             self._x[1:] = self._x[:-1]

@@ -22,7 +22,6 @@ from numpy.typing import NDArray
 
 from .plant import DynamicPhasorModel, DynamicPhasorSteadyState, LLCPlantInputs
 from .waveforms import WaveformBundle, WaveformSignal, signal_statistics
-from ..analysis.waveform import build_standard_waveform_bundle
 
 
 class RectifierState(IntEnum):
@@ -171,6 +170,8 @@ def _advance_cycle(model,inputs,state,mode,dt,n,hyst):
 
 
 def simulate_complementarity_steady_state(model: DynamicPhasorModel, steady_state: DynamicPhasorSteadyState, config: ComplementaritySimulationConfig|None=None) -> WaveformBundle:
+    from ..analysis.waveform import build_standard_waveform_bundle
+
     cfg=config or ComplementaritySimulationConfig(); cfg.validate()
     inputs=steady_state.inputs; fs=inputs.switching_frequency_hz; period=1/fs; dt=period/cfg.samples_per_cycle
     state=np.asarray([steady_state.states[0],steady_state.states[2],steady_state.states[4],steady_state.states[6]],dtype=float)

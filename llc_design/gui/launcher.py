@@ -26,6 +26,7 @@ from llc_design.gui.device_library_install import install_device_library
 from llc_design.gui.help import show_help
 from llc_design.gui.main_window import LLCMainWindow
 from llc_design.gui.lifetime import dispose_dialog, dispose_widgets
+from llc_design.gui.pwl_workflow_install import install_pwl_workflow
 from llc_design.gui.solution_map_install import install_llc_solution_map
 from llc_design.gui.system_modeling import (
     SystemModelingDesignDialog,
@@ -258,6 +259,7 @@ class WorkspaceApplicationController:
             self.control_window = ControlToolsMainWindow()
             self.fra_window = FRALoopDesignerWindow()
             install_advanced_fra_actions(self.fra_window)
+            install_pwl_workflow(self.llc_window, self.fra_window, self.show_workspace)
             self.active_workspace: str | None = None
             self.llc_window.workspace_switch_requested.connect(self._handle_request)
             self.pfc_window.workspace_switch_requested.connect(self._handle_request)
