@@ -1,6 +1,6 @@
 # Power Design Toolkit
 
-> Local acceptance (2026-10-20): segmented exact-source coverage, both current long tests, installed wheel and original Linux frozen gates pass. Native CI remains separate; new fanout frozen-runtime chains remain NOT_RUN. Release paused. See [validation status](docs/CONTROL_FANOUT_VALIDATION.md#completed-local-acceptance-2026-10-20-0734-utc).
+> Release v9.9.0 (published 2026-10-22 from `2bf8f6e`): three-platform CI (Run `39421045389`) and Windows x64 / macOS arm64 frozen packages verified; general auto-publication in `build-release.yml` remains paused. Newer control fan-out frozen-runtime chains remain bounded as documented; see [validation status](docs/CONTROL_FANOUT_VALIDATION.md#completed-local-acceptance-2026-10-20-0734-utc).
 
 > **Open-source power electronics CAE toolkit for power-stage design, LLC, PFC, FRA, digital control, C99 code generation and switching verification.**
 
@@ -9,13 +9,13 @@ Power Stage Designer · LLC · DAB TPS · Totem-Pole PFC · Vienna / Two-Level P
 [![Build & Test](https://github.com/yangshuai2022-star/power-design-toolkit/actions/workflows/build-release.yml/badge.svg)](https://github.com/yangshuai2022-star/power-design-toolkit/actions/workflows/build-release.yml)
 [![ngspice Smoke](https://github.com/yangshuai2022-star/power-design-toolkit/actions/workflows/ngspice-smoke.yml/badge.svg)](https://github.com/yangshuai2022-star/power-design-toolkit/actions/workflows/ngspice-smoke.yml)
 ![Python](https://img.shields.io/badge/Python-%3E%3D3.10-blue)
-![Source version](https://img.shields.io/badge/source-9.9.0--dev-informational)
+![Source version](https://img.shields.io/badge/source-9.9.0-informational)
 [![GitHub Release](https://img.shields.io/github/v/release/yangshuai2022-star/power-design-toolkit)](https://github.com/yangshuai2022-star/power-design-toolkit/releases/latest)
 ![License](https://img.shields.io/badge/license-GPL--3.0-green)
 
 Power Design Toolkit is an engineering-oriented power-electronics design and digital-control platform. It connects **power-stage design, component/loss screening, multi-fidelity models, measured FRA data, exact discrete controller H(z), stability analysis, C99 code generation, firmware-correlated switching co-simulation and Agent/API access** in one codebase.
 
-**v9.9.0 development source:** Power Stage Designer, shared-waveform LLC/PFC analysis, integrated LLC resonant magnetics, source-backed CSC selection, corrected circuit drawings and session/export safeguards. Historical Linux application/wheel/frozen results remain bound to the exact sources in the validation report; they are not reused for newer changes. Native snapshot `320b3e3` passed Linux CI and actual macOS frozen self-test/package upload. Windows acceptance and the newer Guided/control fan-out qualification remain pending. Formal release is paused. The published [v9.8.1 binary baseline](https://github.com/yangshuai2022-star/power-design-toolkit/releases/tag/v9.8.1) predates these additions. See [validation and source identities](docs/PSD_VALIDATION_REPORT.md), [current control-stage validation](docs/CONTROL_FANOUT_VALIDATION.md) and [Install and run](#8-install-and-run).
+**v9.9.0 (released 2026-10-22):** Power Stage Designer, shared-waveform LLC/PFC analysis, integrated LLC resonant magnetics, source-backed CSC selection, corrected circuit drawings, DAB/Vienna/three-phase PFC control workspaces and session/export safeguards. Tag [`v9.9.0`](https://github.com/yangshuai2022-star/power-design-toolkit/releases/tag/v9.9.0) (`2bf8f6e`, Actions Run `39421045389`) passed Ubuntu, Windows x64 and macOS arm64 tests plus Windows/macOS frozen-bundle qualification; general automated release publishing in `build-release.yml` remains paused. Explicit engineering boundaries remain: T05/T11/T18 TI parity is PARTIAL, DAB covers forward power-command voltage loops, Vienna uses ABC control, missing loss terms remain UNKNOWN, and software/model evidence does not establish hardware validation. See [validation and source identities](docs/PSD_VALIDATION_REPORT.md), [current control-stage validation](docs/CONTROL_FANOUT_VALIDATION.md) and [Install and run](#8-install-and-run).
 
 **Guided loop follow-up:** The launcher’s **系统建模与设计 / Guided System Design** connects LLC FM and TTPL PFC models to their actual expert loop workspaces. Recent audits corrected timing/hold wiring, continuous-transfer coefficient preservation, per-loop Nyquist limits, ADC headroom checks and phase-budget composition. Default TTPL outer-loop margins remain low; a plotted Bode curve is not hardware approval. Other Guided topology adapters remain disabled, and saved expert settings are authoritative rather than the historical wizard form. See [exact scope and validation](docs/GUIDED_LOOP_VALIDATION.md); current-source whole-suite and package requalification are pending.
 
@@ -592,14 +592,14 @@ Start with:
 
 ### Binary packages
 
-**v9.9.0 is pending native package verification and publication.** The links below are intended release assets, not a claim that downloads are already available. Use the source instructions for the new features, or the published [v9.8.1 release](https://github.com/yangshuai2022-star/power-design-toolkit/releases/tag/v9.8.1) for the earlier binary baseline. Once published, choose the platform ZIP under **Assets**, not GitHub's source-code archives. Python is not required for binary packages.
+Download packaged desktop binaries from the published [v9.9.0 release](https://github.com/yangshuai2022-star/power-design-toolkit/releases/tag/v9.9.0). Choose the platform ZIP under **Assets**, not GitHub's source-code archives. Python is not required for binary packages.
 
-| Target asset (pending) | Platform / launch path after extraction |
+| Release asset (`v9.9.0`) | Platform / launch path after extraction |
 | --- | --- |
 | [PowerDesignTool-Windows-x64.zip](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/PowerDesignTool-Windows-x64.zip) | Windows 11 x64 — open `PowerDesignTool/PowerDesignTool.exe`; keep the extracted folder intact |
 | [PowerDesignTool-macOS-arm64.zip](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/PowerDesignTool-macOS-arm64.zip) | macOS Apple Silicon — open `PowerDesignTool.app` |
 
-The planned release assets also include [SHA256SUMS.txt](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/SHA256SUMS.txt) and frozen-app self-test reports for [Windows](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/bundle-proof-Windows.json) and [macOS](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/bundle-proof-macOS.json). Unsigned macOS builds may require approval through Finder **Open** after verifying the source. CI gates are described in [Release process](docs/RELEASE.md); they establish software startup/resource evidence, not hardware sign-off. Optional shared-ngspice verification still requires a separate `libngspice` installation.
+The release assets also include [SHA256SUMS.txt](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/SHA256SUMS.txt) and frozen-app self-test reports for [Windows](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/bundle-proof-Windows.json) and [macOS](https://github.com/yangshuai2022-star/power-design-toolkit/releases/download/v9.9.0/bundle-proof-macOS.json). Unsigned macOS builds may require approval through Finder **Open** after verifying the source. CI gates are described in [Release process](docs/RELEASE.md); they establish software startup/resource evidence, not hardware sign-off. Optional shared-ngspice verification still requires a separate `libngspice` installation.
 
 ### Requirements (from source)
 

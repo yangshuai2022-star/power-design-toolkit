@@ -2,7 +2,7 @@
 
 This file keeps the **maintained product history**. Detailed debugging notes, one-off migration instructions, CI result snapshots and binary release artifacts are intentionally kept out of the source documentation tree; Git history, Pull Requests, Actions and Releases provide that archive.
 
-## 9.9.0 — Unreleased
+## 9.9.0 — 2026-10-22
 
 ### Added — Power Stage Designer workspace
 
@@ -44,14 +44,18 @@ This file keeps the **maintained product history**. Detailed debugging notes, on
 
 ### Release and engineering boundary
 
-- requires six-workspace frozen-bundle qualification, including actual PSD,
-  magnetic catalog and integrated-LLC calculation/save/report consumers, before
-  publication. New-source aggregate and native-platform gates remain pending;
-- T05/T11/T18 exact TI executable policies remain PARTIAL; each other topology
-  retains its explicit ideal/small-ripple/domain limits. No complete TI parity,
-  vendor-model accuracy, real measurement or hardware safety acceptance is claimed;
+- published on `2026-10-22` from pinned commit `2bf8f6e823ad526d85b61518e25fc3e4a40520bf`
+  (Actions Run `39421045389`, Ubuntu/Windows/macOS test gates and Windows x64 /
+  macOS arm64 frozen-bundle qualification passed; the general auto-publish
+  workflow in `build-release.yml` remains paused);
+- DAB covers forward power-command voltage loops (no raw phase-command or
+  reverse-power loop); Vienna uses ABC control; T05/T11/T18 exact TI executable
+  policies remain PARTIAL; each other topology retains its explicit
+  ideal/small-ripple/domain limits. No complete TI parity, vendor-model accuracy,
+  real measurement or hardware safety acceptance is claimed;
 - missing loss terms remain UNKNOWN; source convergence is not a PF/THD performance
-  pass. See [feature matrix](docs/PSD_FEATURE_MATRIX.md),
+  pass, and software/model evidence does not replace hardware validation. See
+  [feature matrix](docs/PSD_FEATURE_MATRIX.md),
   [validation](docs/PSD_VALIDATION_REPORT.md) and [status](docs/PSD_DEVELOPMENT_STATUS.md).
 
 ## 9.8.1 — 2026-10-18

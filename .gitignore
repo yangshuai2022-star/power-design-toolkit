@@ -23,3 +23,6 @@ best_gan.json
 
 # macOS
 .DS_Store
+
+# Exported agent/session HTML logs
+pi-session-*.html
