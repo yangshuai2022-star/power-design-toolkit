@@ -1192,7 +1192,7 @@ class ViennaControlLabView(QWidget):
             elif sender is self.bv:
                 loop = analysis.voltage_loop
                 responses = loop.responses
-                labels = {"controller_cv":"Cv", "voltage_command_hold":"Command ZOH/delay", "current_closed_for_outer":"Ti", "bus_plant_gvg":"Bus", "sense_hv":"Sense", "open_voltage":"Lv"}
+                labels = {"controller_cv":"Cv", "voltage_command_hold":"Command ZOH/delay", "current_closed_for_outer":"Ti (ref ZOH/FF)", "bus_plant_gvg":"Bus", "sense_hv":"Sense", "open_voltage":"Lv"}
                 keys = list(labels)
             else:
                 loop = analysis.balance_loop

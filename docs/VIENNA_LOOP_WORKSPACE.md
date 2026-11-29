@@ -107,26 +107,27 @@ re-enable; see [the exact runtime boundary](VIENNA_C99_RUNTIME_CONTRACT.md).
 - `closed_loop_stability=NOT_PROVEN` for these mixed-domain loops. Positive
   finite-band margins are only a screen. All signed crossings remain visible;
   missing PM/GM never becomes a stable label.
-- The bus approximation uses feedback-only closed current transfer. Reference
-  update hold/delay, reference R/L feedforward and line-periodic interactions
-  are explicitly excluded from that approximation. A full lifted bus model is
-  still required before claiming timing-equivalence to the multirate runtime.
-- The existing line-cycle solver does not apply all Bode computation/PWM delays;
-  its ADC-delay discretization and current-polarity/diode reachability around
-  zero crossing, reversal and saturation need separate physical corrections.
-  Switching reconstruction is derived from that averaged waveform, not an
-  independent switched-circuit validation.
-- The current line-cycle bus update uses grid-side input power and does not
-  yet share the small-signal model's complete copper-loss and inductor-energy
-  chain. This is a real model-consistency gap. Frequency-domain bus factors and
-  time-domain power/settling results are not claimed physically equivalent.
+- The outer voltage loop now includes reference-rate hold/delay (`reference_hold_delay`)
+  and optional R/L reference feedforward (`inductor_voltage_drop_feedforward_enabled`),
+  plus an integer-ratio state-lifted multirate model (`lifted_open_voltage`,
+  `lifted_max_pole_magnitude`; non-integer rate ratios explicitly remain unavailable
+  without silent rounding). Line-periodic coupling, saturation and large-signal
+  transients remain excluded from this local model.
+- The line-cycle solver now applies deterministic computation/PWM delays
+  (`voltage_computation_delay_s`, `reference_update_delay_s`,
+  `current_computation_delay_s + pwm_update_delay_s`) and drives the DC-bus update
+  from converter-port power `P_conv = P_in - P_cu - dE_L/dt`, sharing the copper-loss
+  and inductor-energy chain with `bus_plant_gvg`. Current-polarity/diode reachability
+  around zero crossing, reversal and saturation still require separate physical
+  corrections; switching reconstruction remains derived from the averaged line-cycle
+  workpoint, not an independent switched-circuit validation.
 - Per-phase mismatch diagnostics are waveform diagnostics; the current
   small-signal result is a representative ABC channel, not a coupled MIMO
   mismatch stability proof.
 - A Vienna dq option requires independently defined admissible modulation,
   polarity/sector and midpoint coupling, plus a real dq controller/runtime
-  consumer. It is not implemented in this checkpoint. The existing ABC mode
-  and its limitations are retained.
+  consumer. It is not implemented in this checkpoint (tracked as W2.1b). The
+  existing ABC mode and its limitations are retained.
 
 ### Compact-screen result focus
 

@@ -29,7 +29,11 @@ def test_each_loop_has_own_strict_sample_domain_and_independent_outer_formula():
     gi = .5*stage.bus_voltage_v/(stage.boost_inductance_h*s+stage.phase_series_resistance_ohm)
     pwm = np.sinc(f/fw.current_loop_rate_hz)*np.exp(-s*(.5/fw.current_loop_rate_hz+fw.current_computation_delay_s+fw.pwm_update_delay_s))
     forward = c.current_controller.transfer_function().frequency_response(f)*pwm*gi
-    ti = forward/(1+forward*hi)
+    tr = 1.0 / fw.reference_rate_hz
+    href = np.sinc(f*tr)*np.exp(-s*(0.5*tr+fw.reference_update_delay_s))
+    d_ref = (1.0 - np.exp(-s*tr)) / tr
+    ff = ((stage.phase_series_resistance_ohm + stage.boost_inductance_h * d_ref) / (0.5 * stage.bus_voltage_v)) * pwm * gi
+    ti = href * (forward + ff) / (1 + forward*hi)
     g0 = stage.input_conductance_a_per_v
     bus = 3*stage.phase_rms_v**2*(1-2*stage.phase_series_resistance_ohm*g0-stage.boost_inductance_h*g0*s)/(stage.bus_voltage_v*stage.series_bus_capacitance_f*s)
     cv = c.voltage_controller.transfer_function().frequency_response(f)

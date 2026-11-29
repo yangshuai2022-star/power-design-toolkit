@@ -16,9 +16,10 @@ workpoint in the final settled line cycle.
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 import math
-from typing import Mapping
+from typing import Generic, Mapping, TypeVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -152,6 +153,26 @@ class ViennaAnalysisCancelled(RuntimeError):
     """Cooperative cancellation; no partial result is published."""
 
 
+_T = TypeVar("_T")
+
+
+class _DelayQueue(Generic[_T]):
+    """Deterministic timestamped FIFO applying commands after configured delay."""
+
+    def __init__(self, initial: _T) -> None:
+        self._value: _T = initial
+        self._queue: deque[tuple[float, _T]] = deque()
+
+    def push(self, apply_time_s: float, value: _T) -> None:
+        self._queue.append((apply_time_s, value))
+
+    def advance(self, time_s: float, dt_s: float) -> _T:
+        cutoff = time_s + 0.5 * dt_s
+        while self._queue and self._queue[0][0] <= cutoff:
+            _, self._value = self._queue.popleft()
+        return self._value
+
+
 def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None) -> ViennaLineCycleWaveforms:
     """Simulate the final settled three-phase line cycle of a Vienna PFC.
 
@@ -192,7 +213,9 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         "third_harmonic_injection",
         "vdc", "vdc_plus", "vdc_minus", "vdc_delta", "vdc_measured",
         "gcmd", "vloop", "balance_output", "midpoint_current",
-        "input_power_total", "load_current", "bus_series_current", "sector",
+        "input_power_total", "converter_power_total",
+        "copper_loss_power", "inductor_energy_rate",
+        "load_current", "bus_series_current", "sector",
         "current_update_strobe", "reference_update_strobe",
         "voltage_update_strobe", "balance_update_strobe",
     ]
@@ -211,6 +234,11 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
     gcmd = stage.input_conductance_a_per_v
     vloop = gcmd
     balance = 0.0
+
+    gcmd_queue = _DelayQueue(gcmd)
+    ref_queue = _DelayQueue((refs.copy(), inductor_ff.copy()))
+    pi_queue = _DelayQueue(pi.copy())
+    i_delay_s = fw.current_computation_delay_s + fw.pwm_update_delay_s
 
     next_i = next_r = next_v = next_b = 0.0
     ti = 1.0 / fw.current_loop_rate_hz
@@ -243,8 +271,9 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         if t + 0.5 * dt >= next_v:
             sv = 1.0
             vloop = voltage_ctrl.step(stage.bus_voltage_v - vdc_m)
-            gcmd = max(vloop, 0.0)
+            gcmd_queue.push(t + fw.voltage_computation_delay_s, max(vloop, 0.0))
             next_v += tv
+        gcmd = gcmd_queue.advance(t, dt)
 
         if t + 0.5 * dt >= next_b:
             sb = 1.0
@@ -255,19 +284,22 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         if t + 0.5 * dt >= next_r:
             sr = 1.0
             refs_prev[:] = refs
-            refs = gcmd * vmeas
+            refs_next = gcmd * vmeas
             if fw.inductor_voltage_drop_feedforward_enabled:
-                dref_dt = (refs - refs_prev) / tr
-                inductor_ff = stage.phase_series_resistance_ohm * refs + stage.boost_inductance_h * dref_dt
+                dref_dt = (refs_next - refs_prev) / tr
+                ff_next = stage.phase_series_resistance_ohm * refs_next + stage.boost_inductance_h * dref_dt
             else:
-                inductor_ff[:] = 0.0
+                ff_next = np.zeros(3, dtype=float)
+            ref_queue.push(t + fw.reference_update_delay_s, (refs_next, ff_next))
             next_r += tr
+        refs, inductor_ff = ref_queue.advance(t, dt)
 
         if t + 0.5 * dt >= next_i:
             si = 1.0
-            for k in range(3):
-                pi[k] = current_ctrl[k].step(refs[k] - imeas[k])
+            pi_next = np.array([current_ctrl[k].step(refs[k] - imeas[k]) for k in range(3)], dtype=float)
+            pi_queue.push(t + i_delay_s, pi_next)
             next_i += ti
+        pi = pi_queue.advance(t, dt)
 
         vdc = max(vp + vn, 50.0)
         half = max(0.5 * vdc, 25.0)
@@ -291,15 +323,21 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         # voltage moves the floating star point and is removed from phase
         # current dynamics.
         vconv_phase = raw_vconv - float(np.mean(raw_vconv))
+        currents_prev = currents.copy()
         di = (
-            volts - vconv_phase - stage.phase_series_resistance_ohm * currents
+            volts - vconv_phase - stage.phase_series_resistance_ohm * currents_prev
         ) / stage.boost_inductance_h
-        currents = currents + di * dt
+        currents = currents_prev + di * dt
         # Eliminate numerical common-mode current drift in the three-wire model.
         currents = currents - float(np.mean(currents))
 
-        pin = float(np.dot(volts, currents))
-        i_bus = pin / max(vdc, 50.0)
+        # Power balance evaluated from currents_prev matches the inductor ODE:
+        # P_conv = vconv_phase . i = vgrid . i - R ||i||^2 - L i . di/dt.
+        pin = float(np.dot(volts, currents_prev))
+        p_cu = float(stage.phase_series_resistance_ohm * np.dot(currents_prev, currents_prev))
+        p_ind = float(stage.boost_inductance_h * np.dot(currents_prev, di))
+        p_conv = float(np.dot(vconv_phase, currents_prev))
+        i_bus = p_conv / max(vdc, 50.0)
         load_i = stage.output_power_w / max(vdc, 50.0) if math.isinf(rload) else vdc / rload
         i_series = i_bus - load_i
 
@@ -339,6 +377,9 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         data["balance_output"][idx] = balance
         data["midpoint_current"][idx] = i_mid
         data["input_power_total"][idx] = pin
+        data["converter_power_total"][idx] = p_conv
+        data["copper_loss_power"][idx] = p_cu
+        data["inductor_energy_rate"][idx] = p_ind
         data["load_current"][idx] = load_i
         data["bus_series_current"][idx] = i_series
         data["sector"][idx] = _sector(angle)
@@ -401,7 +442,14 @@ def simulate_vienna_line_cycle(config: ViennaControlLabConfig, *, cancelled=None
         units[f"v{ph}"] = units[f"v{ph}_meas"] = units[f"vconv_avg_{ph}"] = units[f"inductor_ff_{ph}"] = "V"
         units[f"i{ph}"] = units[f"i{ph}_meas"] = units[f"i{ph}_ref"] = "A"
         units[f"mod_{ph}"] = units[f"duty_{ph}"] = units[f"active_duty_{ph}"] = "pu"
-    units.update({"vdc":"V","vdc_plus":"V","vdc_minus":"V","vdc_delta":"V","vdc_measured":"V","midpoint_current":"A","input_power_total":"W","load_current":"A","bus_series_current":"A","third_harmonic_injection":"V"})
+    units.update({
+        "vdc": "V", "vdc_plus": "V", "vdc_minus": "V", "vdc_delta": "V",
+        "vdc_measured": "V", "midpoint_current": "A",
+        "input_power_total": "W", "converter_power_total": "W",
+        "copper_loss_power": "W", "inductor_energy_rate": "W",
+        "load_current": "A", "bus_series_current": "A",
+        "third_harmonic_injection": "V",
+    })
     return ViennaLineCycleWaveforms(time, data, units, metrics, tuple(warnings))
 
 
